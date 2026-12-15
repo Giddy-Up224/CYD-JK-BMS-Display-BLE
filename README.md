@@ -64,6 +64,14 @@ Originally based on [peff74/Arduino-jk-bms](https://github.com/peff74/Arduino-jk
 A JK device takes one connection at a time and doesn't advertise while the JK app is connected to it,
 so close the app first.
 
+## Installing
+
+Ready-made firmware for both boards is on the [Releases](https://github.com/Giddy-Up224/CYD-JK-BMS-Display-BLE/releases)
+page: one `.bin` per board, written at offset `0x0` with esptool or the
+[browser flasher](https://espressif.github.io/esptool-js/). Each release lists the steps.
+
+To build it yourself, see below.
+
 ## Building
 
 Install [PlatformIO](https://platformio.org/) (the VS Code extension or the CLI), then:
@@ -94,6 +102,10 @@ connecting. Re-test a live connection before moving to a newer platform. After c
 ESP-IDF settings for both boards are in `sdkconfig.defaults`, the chip-specific ones in
 `sdkconfig.defaults.esp32` (CYD) and `sdkconfig.defaults.esp32s3` (FNK0104). The component versions are
 locked per chip in `dependencies.lock.esp32` and `dependencies.lock.esp32s3`.
+
+**Releases** are built by GitHub Actions (`.github/workflows/release.yml`), which also builds both boards
+on every push and pull request. To publish one, set `PROJECT_VER` in `CMakeLists.txt`, commit, then
+`git tag -a v1.1.0 -m "Short title"` and `git push origin v1.1.0`. The tag must match `PROJECT_VER`.
 
 Other build environments:
 
