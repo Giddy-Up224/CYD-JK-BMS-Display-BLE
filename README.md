@@ -103,8 +103,8 @@ ESP-IDF settings for both boards are in `sdkconfig.defaults`, the chip-specific 
 `sdkconfig.defaults.esp32` (CYD) and `sdkconfig.defaults.esp32s3` (FNK0104). The component versions are
 locked per chip in `dependencies.lock.esp32` and `dependencies.lock.esp32s3`.
 
-**Releases** are built by GitHub Actions (`.github/workflows/release.yml`), which also builds both boards
-on every push and pull request. To publish one, set `PROJECT_VER` in `CMakeLists.txt`, commit, then
+**Releases** are built by GitHub Actions (`.github/workflows/release.yml`), only when a version tag is
+pushed. To publish one, set `PROJECT_VER` in `CMakeLists.txt`, commit, then
 `git tag -a v1.1.0 -m "Short title"` and `git push origin v1.1.0`. The tag must match `PROJECT_VER`.
 
 Other build environments:
