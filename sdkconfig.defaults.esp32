@@ -1,0 +1,5 @@
+# CYD (ESP32-2432S028R): ESP32, 4 MB flash, no PSRAM. The console is on UART0,
+# through the board's CH340 USB chip.
+CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
+# Controller in BLE-only mode: frees the Classic BT memory
+CONFIG_BTDM_CTRL_MODE_BLE_ONLY=y

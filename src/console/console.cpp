@@ -6,13 +6,15 @@
 #include "ble/jk_ble.h"
 #include "bms/bms_data.h"
 #include "driver/uart.h"
+#include "sdkconfig.h"
+#include <unistd.h>
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "display/display.h"
 #include "ui/ui.h"
 
-static const char *TAG = "Console";
+[[maybe_unused]] static const char *TAG = "Console";
 static const int MAX_FOUND = 20;
 
 static const char *linkName(LinkState l) {
@@ -234,12 +236,39 @@ static void run(char *line) {
     }
 }
 
+#if CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG
+// FNK0104: the console is the S3's own USB (USB-Serial-JTAG). Without its
+// driver, stdin doesn't block: an empty read fails with EWOULDBLOCK, so poll.
+// The log output keeps IDF's default path, which drops data instead of
+// blocking while no host is listening.
+static bool readChar(uint8_t &c) {
+    if(read(STDIN_FILENO, &c, 1) == 1) return true;
+    vTaskDelay(pdMS_TO_TICKS(20));
+    return false;
+}
+
+static bool inputInit() {
+    return true;
+}
+#else
+// CYD: UART0, through the board's CH340 USB chip
+static bool readChar(uint8_t &c) {
+    return uart_read_bytes(UART_NUM_0, &c, 1, portMAX_DELAY) == 1;
+}
+
+static bool inputInit() {
+    esp_err_t err = uart_driver_install(UART_NUM_0, 256, 0, 0, nullptr, 0);
+    if(err != ESP_OK) ESP_LOGE(TAG, "UART driver: %s", esp_err_to_name(err));
+    return err == ESP_OK;
+}
+#endif
+
 static void consoleTask(void *) {
     char line[64];
     size_t len = 0;
     for(;;) {
         uint8_t c;
-        if(uart_read_bytes(UART_NUM_0, &c, 1, portMAX_DELAY) != 1) continue;
+        if(!readChar(c)) continue;
         if(c != '\n' && c != '\r') {
             if(len < sizeof(line) - 1 && isprint(c)) line[len++] = static_cast<char>(c);
             continue;
@@ -251,10 +280,6 @@ static void consoleTask(void *) {
 }
 
 void consoleStart() {
-    esp_err_t err = uart_driver_install(UART_NUM_0, 256, 0, 0, nullptr, 0);
-    if(err != ESP_OK) {
-        ESP_LOGE(TAG, "UART driver: %s", esp_err_to_name(err));
-        return;
-    }
+    if(!inputInit()) return;
     xTaskCreate(consoleTask, "console", 4096, nullptr, 2, nullptr);
 }

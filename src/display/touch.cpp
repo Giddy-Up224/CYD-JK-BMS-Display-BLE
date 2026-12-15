@@ -6,7 +6,65 @@
 
 [[maybe_unused]] static const char *TAG = "Touch";
 
-#if defined(TOUCH_XPT2046)
+#if defined(TOUCH_FT6336)
+#include "driver/i2c_master.h"
+
+static const uint8_t FT6336_ADDR = 0x38;
+static const uint8_t REG_TD_STATUS = 0x02;  // touch count, then P1 XH XL YH YL
+static i2c_master_dev_handle_t dev_ = nullptr;
+
+esp_err_t touchInit() {
+    gpio_config_t rst = {};
+    rst.pin_bit_mask = 1ULL << TOUCH_RST;
+    rst.mode = GPIO_MODE_OUTPUT;
+    gpio_config(&rst);
+    gpio_set_level(TOUCH_RST, 0);
+    vTaskDelay(pdMS_TO_TICKS(10));
+    gpio_set_level(TOUCH_RST, 1);
+    vTaskDelay(pdMS_TO_TICKS(300));
+
+    i2c_master_bus_config_t busConfig = {};
+    busConfig.i2c_port = I2C_NUM_0;
+    busConfig.sda_io_num = TOUCH_SDA;
+    busConfig.scl_io_num = TOUCH_SCL;
+    busConfig.clk_source = I2C_CLK_SRC_DEFAULT;
+    busConfig.glitch_ignore_cnt = 7;
+    busConfig.flags.enable_internal_pullup = true;  // 4.7k on the board too
+    i2c_master_bus_handle_t bus;
+    esp_err_t err = i2c_new_master_bus(&busConfig, &bus);
+    if(err != ESP_OK) return err;
+
+    i2c_device_config_t devConfig = {};
+    devConfig.dev_addr_length = I2C_ADDR_BIT_LEN_7;
+    devConfig.device_address = FT6336_ADDR;
+    devConfig.scl_speed_hz = 400000;
+    err = i2c_master_bus_add_device(bus, &devConfig, &dev_);
+    if(err != ESP_OK) return err;
+
+    err = i2c_master_probe(bus, FT6336_ADDR, 50);
+    if(err != ESP_OK) ESP_LOGE(TAG, "FT6336 not found: %s", esp_err_to_name(err));
+    return err;
+}
+
+bool touchRead(int16_t &x, int16_t &y) {
+    uint8_t reg = REG_TD_STATUS;
+    uint8_t d[5];
+    if(i2c_master_transmit_receive(dev_, &reg, 1, d, sizeof(d), 20) != ESP_OK) return false;
+    uint8_t touches = d[0] & 0x0F;
+    if(touches == 0 || touches > 2) return false;
+    int16_t px = ((d[1] & 0x0F) << 8) | d[2];  // portrait, 0..239
+    int16_t py = ((d[3] & 0x0F) << 8) | d[4];  // portrait, 0..319
+    int16_t sx = TOUCH_SWAP_XY ? py : px;
+    int16_t sy = TOUCH_SWAP_XY ? px : py;
+    if(TOUCH_INVERT_X) sx = LCD_H_RES - 1 - sx;
+    if(TOUCH_INVERT_Y) sy = LCD_V_RES - 1 - sy;
+    if(sx < 0 || sx >= LCD_H_RES || sy < 0 || sy >= LCD_V_RES) return false;
+    x = sx;
+    y = sy;
+    return true;
+}
+
+#elif defined(TOUCH_XPT2046)
 #include "esp_rom_sys.h"
 
 // Bit-banged SPI, mode 0. A few microseconds per bit is plenty for the XPT2046.

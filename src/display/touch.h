@@ -1,5 +1,6 @@
 #pragma once
-// The board's touch controller: XPT2046 resistive touch (CYD)
+// The board's touch controller: XPT2046 resistive touch (CYD) or FT6336
+// capacitive touch (FNK0104)
 
 #include <stdint.h>
 #include "esp_err.h"

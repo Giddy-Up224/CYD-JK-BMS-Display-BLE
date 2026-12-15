@@ -1,12 +1,25 @@
 # CYD-JK-BMS-Display-BLE
 
 A wireless display for a [JK BMS](https://www.jkbms.com/) or JK active balancer, built on the
-[Cheap Yellow Display](https://github.com/witnessmenow/ESP32-Cheap-Yellow-Display) (ESP32-2432S028R).
+[Cheap Yellow Display](https://github.com/witnessmenow/ESP32-Cheap-Yellow-Display) (ESP32-2432S028R) or the
+[Freenove FNK0104](https://github.com/Freenove/Freenove_ESP32_S3_Display) (2.8" ESP32-S3 display).
 It connects over Bluetooth LE and shows what the JK phone app shows, without the phone.
 
 Written in C++ on **ESP-IDF** with a pure **LVGL 9** UI. No Arduino, TFT_eSPI or touchscreen libraries:
-the ILI9341 runs through ESP-IDF's `esp_lcd`, the XPT2046 touch controller is read directly, and Bluetooth
-uses ESP-IDF's NimBLE.
+the ILI9341 runs through ESP-IDF's `esp_lcd`, the touch controller (XPT2046 or FT6336) is read directly, and
+Bluetooth uses ESP-IDF's NimBLE.
+
+## Boards
+
+| | Cheap Yellow Display | Freenove FNK0104 |
+|---|---|---|
+| Chip | ESP32, 4 MB flash | ESP32-S3, 16 MB flash, 8 MB PSRAM |
+| Display | 2.8" ILI9341, 320 x 240 | 2.8" ILI9341, 320 x 240 |
+| Touch | XPT2046, resistive | FT6336, capacitive |
+| USB | CH340 serial chip; some boards need **BOOT** held to upload | The S3's own USB: uploads need no buttons |
+| Build env | `cyd` | `fnk0104` |
+
+Both run the same firmware with the same screens; the board is picked at build time.
 
 Originally based on [peff74/Arduino-jk-bms](https://github.com/peff74/Arduino-jk-bms).
 
@@ -24,7 +37,7 @@ Originally based on [peff74/Arduino-jk-bms](https://github.com/peff74/Arduino-jk
 
 ## Features
 
-- **Pick the device on screen.** On first boot the CYD scans and lists the JK devices nearby with their
+- **Pick the device on screen.** On first boot the display scans and lists the JK devices nearby with their
   signal strength. Tap one to save and connect; it reconnects on every boot. No MAC addresses in the code.
 - **Swipe between pages** (dots at the bottom show where you are):
   - **Overview**
@@ -56,20 +69,31 @@ so close the app first.
 Install [PlatformIO](https://platformio.org/) (the VS Code extension or the CLI), then:
 
 ```bash
+# Cheap Yellow Display
 pio run -e cyd -t upload --upload-port COM42   # your port here
-pio device monitor -b 115200
+# Freenove FNK0104
+pio run -e fnk0104 -t upload --upload-port COM43  # your port here
+
+pio device monitor -b 115200 -p COM42
 ```
 
 The first build downloads ESP-IDF, LVGL and the ILI9341 driver (ESP-IDF component manager), so it takes
 a few minutes.
 
+On the FNK0104 the console is on the same USB-C port as the upload. The CYD's console is on its CH340
+serial chip.
+
 Some CYDs don't enter the bootloader on their own. If the upload fails with *Wrong boot mode*, hold
 **BOOT**, start the upload again, and release **BOOT** once the upload has started.
 
-**ESP-IDF version:** the project is pinned to `espressif32@6.9.0` (ESP-IDF 5.3.1). With ESP-IDF 5.5.3
-every BLE connection on the ESP32 dropped with a supervision timeout about 4 seconds after connecting.
-Re-test a live connection before moving to a newer platform. After changing it, delete
-`managed_components/` and `sdkconfig.cyd*`.
+**ESP-IDF version:** the project is pinned to `espressif32@6.9.0` (ESP-IDF 5.3.1) for both boards. With
+ESP-IDF 5.5.3 every BLE connection on the ESP32 dropped with a supervision timeout about 4 seconds after
+connecting. Re-test a live connection before moving to a newer platform. After changing it, delete
+`managed_components/` and the `sdkconfig.<env>` files.
+
+ESP-IDF settings for both boards are in `sdkconfig.defaults`, the chip-specific ones in
+`sdkconfig.defaults.esp32` (CYD) and `sdkconfig.defaults.esp32s3` (FNK0104). The component versions are
+locked per chip in `dependencies.lock.esp32` and `dependencies.lock.esp32s3`.
 
 Other build environments:
 
@@ -77,9 +101,10 @@ Other build environments:
 
 ### Screen orientation, other panels
 
-The board's pins and display settings are in `src/board/board.h`. Set `LCD_MIRROR_X` and `LCD_MIRROR_Y`
-both to `true` to turn the picture by 180 degrees. Some newer CYDs have an ST7789 panel that needs
-`LCD_INVERT true`. If touches land mirrored, swap the matching pair of `TOUCH_RAW_*` limits.
+Each board's pins and display settings are in `src/board/board.h`. Set `LCD_MIRROR_X` and `LCD_MIRROR_Y`
+both to `true` to turn the picture by 180 degrees (then flip the touch to match: `TOUCH_RAW_*` limits on
+the CYD, `TOUCH_INVERT_*` on the FNK0104). Some newer CYDs have an ST7789 panel that needs
+`LCD_INVERT true`. If touches land mirrored on a CYD, swap the matching pair of `TOUCH_RAW_*` limits.
 
 ## Serial console
 
@@ -106,8 +131,8 @@ Commands run when the line ends: set your serial monitor to send CR, LF or both.
 
 | Path | |
 |---|---|
-| `src/board/board.h` | CYD pins, display and touch settings |
-| `src/display/` | ILI9341 over `esp_lcd`, XPT2046 touch, LVGL task and lock |
+| `src/board/board.h` | Each board's pins, display and touch settings |
+| `src/display/` | ILI9341 over `esp_lcd`, XPT2046 and FT6336 touch, LVGL task and lock |
 | `src/jk/jk_proto.*` | JK frame assembly, checksum, layout detection and decoding (no BLE code) |
 | `src/ble/jk_ble.*` | NimBLE central: scan, connect, FFE0/FFE1 discovery, reconnect |
 | `src/bms/bms_data.*` | Latest decoded state, shared between the BLE and UI tasks |
