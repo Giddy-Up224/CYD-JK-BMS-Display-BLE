@@ -16,8 +16,8 @@ add the `.bin` for your board at address `0x0`, and program.
 **From the command line** ([esptool](https://github.com/espressif/esptool)):
 
 ```shell
-esptool.py -p COMx erase_flash
-esptool.py -p COMx --baud 460800 write_flash 0x0 cyd-jk-bms-display-{version}-fnk0104.bin
+esptool.py -p COMx erase-flash
+esptool.py -p COMx --baud 460800 write-flash 0x0 cyd-jk-bms-display-{version}-fnk0104.bin
 ```
 
 Use the file for your board and replace COMx with its port. Erasing first clears the saved device and
